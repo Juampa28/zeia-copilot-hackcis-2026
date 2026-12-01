@@ -388,6 +388,12 @@ function ManagerConsole({ user }: { user: ManagerUser }) {
 
   const pending = activeSiteId !== dashboard.site_id || (selectedMonth && selectedMonth !== dashboard.selected_month);
   const voiceLabel = voiceLoading ? "Preparando resumen" : isSpeaking ? "Detener lectura" : "Escuchar resumen";
+  const statusDetail = dashboard.iot_status?.is_live
+    ? "La demanda en vivo corresponde al último corte. Las oportunidades de ahorro son estimaciones."
+    : dashboard.historical_metrics
+      ? "Las lecturas del período aparecen en Infraestructura. Las oportunidades de ahorro siguen siendo estimaciones."
+      : "Las estimaciones por área usan un perfil de referencia.";
+
   const uploadModal = <PdfUploadModal
     open={uploadOpen}
     defaultTab={uploadTab}
@@ -438,7 +444,7 @@ function ManagerConsole({ user }: { user: ManagerUser }) {
         </section>
       </main> : <>
       <main className="report-main">
-        <div className="context-row">
+        <div className="context-row no-print">
           <label className="context-control"><Building2 size={16}/><span className="sr-only">Sede</span><select aria-label="Sede" value={extra === "portfolio" ? "portfolio" : activeSiteId} onChange={e => {
             if (e.target.value === "portfolio") {setActiveView("overview"); setExtra("portfolio");}
             else {setExtra(null); changeContext(e.target.value, selectedMonth);}
@@ -465,9 +471,9 @@ function ManagerConsole({ user }: { user: ManagerUser }) {
           </div></details>
           </div>
         </div>
-        {bannerInsight && <p role="status" className="status-note">{bannerInsight}</p>}
-        {operationError && <p role="alert" className="status-note">{operationError}</p>}
-        {!pending && <section className="mt-4" aria-label="Monitoreo de la sede">
+        {bannerInsight && <p role="status" className="status-note no-print">{bannerInsight}</p>}
+        {operationError && <p role="alert" className="status-note no-print">{operationError}</p>}
+        {!pending && <section className="mt-4 no-print" aria-label="Monitoreo de la sede">
           <p className="flex items-center gap-2 text-sm text-[#315846]" aria-live="polite">
             <span aria-hidden="true" className={`size-2 rounded-full ${dashboard.iot_status?.is_live ? "bg-emerald-600" : "bg-zinc-400"}`}/>
             {dashboard.iot_status?.is_live && dashboard.iot_status.last_virtual_ts
@@ -478,27 +484,30 @@ function ManagerConsole({ user }: { user: ManagerUser }) {
               <strong>{dashboard.iot_status.demand_kw.toLocaleString("es-PE", { maximumFractionDigits: 1 })} kW</strong>
             </>}
           </p>
-          {Boolean(dashboard.iot_status?.active_alerts.length) && <ul className="mt-3 space-y-2">
-            {dashboard.iot_status?.active_alerts.map(alert => <li key={alert.kind} className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
-              <strong>{alert.title}</strong>
-              <p className="mt-1">{alert.message}</p>
-            </li>)}
-          </ul>}
         </section>}
-        {(voiceScript || voiceBadge) && <p role="status" className="status-note">{voiceScript} {voiceBadge && <small>{voiceScript && " · "}{voiceBadge}</small>}</p>}
+        {(voiceScript || voiceBadge) && <p role="status" className="status-note no-print">{voiceScript} {voiceBadge && <small>{voiceScript && " · "}{voiceBadge}</small>}</p>}
         {pending ? <p role="status">Cargando la sede y el período…</p> : <>
-          <div className="report-title"><h1>{activeView === "overview" ? "Gasto y oportunidades" : "Infraestructura"}</h1>
-            <p>{extra === "portfolio" ? "Comparación de locales" : dashboard.site.branch} · {dashboard.current_kpis.label}</p>
+          <div className="report-title">
+            <div className="report-title-row">
+              <h1>{activeView === "overview" ? "Gasto y oportunidades" : "Infraestructura"}</h1>
+              {!extra && (
+                <span
+                  className={`status-pill ${dashboard.is_simulated ? "is-projected" : "is-audited"}`}
+                  title={statusDetail}
+                >
+                  {dashboard.data_status}
+                </span>
+              )}
+            </div>
+            <p>
+              {extra === "portfolio" ? "Comparación de locales" : dashboard.site.branch} · {dashboard.current_kpis.label}
+              {!extra && <span className="report-subtitle-note"> · {statusDetail}</span>}
+            </p>
           </div>
-          {!extra && <p className="status-note">{dashboard.data_status} · {dashboard.iot_status?.is_live
-            ? "La demanda en vivo corresponde al último corte. Las oportunidades de ahorro son estimaciones."
-            : dashboard.historical_metrics
-            ? "Las lecturas del período aparecen en Infraestructura. Las oportunidades de ahorro siguen siendo estimaciones."
-            : "Las estimaciones por área usan un perfil de referencia."}</p>}
           {activeView === "overview" && !extra && <EnergyReport key={dashboard.site_id} data={dashboard} onInspect={inspect} onMonth={m => changeContext(dashboard.site_id,m)} onApproval={updateApproval}/>}
           {activeView === "infrastructure" && <BuildingExplorer data={dashboard} areaId={selectedAreaId} onArea={setSelectedAreaId}
             onPlan={() => setUnifilarOpen(true)} catalogRevision={retry}/>}
-          {extra && <button className="simple-link back-link" onClick={() => setExtra(null)}>Volver al resumen</button>}
+          {extra && <button className="simple-link back-link no-print" onClick={() => setExtra(null)}>Volver al resumen</button>}
           {extra === "portfolio" && <PortfolioView portfolio={portfolio} onSelectSite={id => {changeContext(id, selectedMonth); setExtra(null)}} onNavigateSimulator={() => setExtra("simulator")} onOpenOnboard={() => {setUploadTab("onboard"); setUploadOpen(true)}}/>}
           {extra === "simulator" && (
             <PeakShavingSim
